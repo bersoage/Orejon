@@ -18,6 +18,20 @@
     <string name="latency_ms">Atraso ≈ %1$d ms</string>
     <string name="latency_unknown">Atraso: midiendo…</string>
     <string name="latency_try_wired">La mayor parte la pone el Bluetooth. Por cable USB-C (por ejemplo, una placa USB) es mucho más rápido.</string>
+    <string name="mic_choose">Escuchar desde</string>
+    <string name="mic_usb">USB: %1$s</string>
+    <string name="mic_wired">Cable: %1$s</string>
+    <string name="mic_bluetooth">Bluetooth: %1$s</string>
+    <string name="mic_kind_usb">Micrófono USB</string>
+    <string name="mic_kind_wired">Micrófono de cable</string>
+    <string name="mic_kind_bluetooth">Micrófono Bluetooth</string>
+    <string name="mic_not_connected">%1$s (no conectado)</string>
+    <string name="mic_bt_none">Bluetooth (no hay un auricular con micrófono conectado)</string>
+    <string name="bt_mic_quality">Micrófono Bluetooth: calidad de llamada. Alcanza para voces.</string>
+    <string name="bt_same_headset">Micrófono y sonido en el mismo aparato Bluetooth: calidad de llamada y más atraso. Mejor: déjalo cerca de quien habla y escucha con cable.</string>
+    <string name="alert_mic_lost">Se desconectó el micrófono. Orejón quedó en pausa.</string>
+    <string name="alert_mic_fallback">El micrófono elegido no está conectado: escucho con el del teléfono.</string>
+    <string name="alert_bt_failed">No se pudo abrir el micrófono Bluetooth. Apaga y prende el auricular, o elige Teléfono.</string>
     <string name="bt_delay">Por Bluetooth llega con 150 a 250 ms de atraso: cuesta más leer los labios. Con cable es mejor.</string>
 
     <string name="alert_no_headphones">Conecta auriculares (cable, USB-C o Bluetooth). Sin ellos, el parlante acoplaría.</string>

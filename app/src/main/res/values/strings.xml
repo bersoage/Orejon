@@ -21,6 +21,20 @@
     <string name="latency_ms">Delay ≈ %1$d ms</string>
     <string name="latency_unknown">Delay: measuring…</string>
     <string name="latency_try_wired">Bluetooth adds most of this. A USB-C cable (e.g. a USB DAC) is much faster.</string>
+    <string name="mic_choose">Listen from</string>
+    <string name="mic_usb">USB: %1$s</string>
+    <string name="mic_wired">Cable: %1$s</string>
+    <string name="mic_bluetooth">Bluetooth: %1$s</string>
+    <string name="mic_kind_usb">USB mic</string>
+    <string name="mic_kind_wired">Cable mic</string>
+    <string name="mic_kind_bluetooth">Bluetooth mic</string>
+    <string name="mic_not_connected">%1$s (not connected)</string>
+    <string name="mic_bt_none">Bluetooth (no headset with a mic connected)</string>
+    <string name="bt_mic_quality">Bluetooth mic: phone-call quality. Good enough for voices.</string>
+    <string name="bt_same_headset">Mic and sound on the same Bluetooth device: call quality and more delay. Better: leave it near whoever talks and listen with a cable.</string>
+    <string name="alert_mic_lost">The microphone disconnected. Orejón paused.</string>
+    <string name="alert_mic_fallback">The chosen microphone isn\'t connected: listening with the phone\'s.</string>
+    <string name="alert_bt_failed">Couldn\'t open the Bluetooth mic. Turn the headset off and on, or choose Phone.</string>
     <string name="bt_delay">Bluetooth adds 150–250 ms of delay: lip-reading gets harder. Wired is better.</string>
 
     <!-- Avisos (siempre en pantalla y con vibración) -->

@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.orejon.audio.MicKind
 import app.orejon.audio.Routes
 import app.orejon.ui.HomeScreen
 import app.orejon.ui.OrejonTheme
@@ -44,8 +45,8 @@ class MainActivity : ComponentActivity() {
 
     /** Con la app adelante, la línea «De dónde → Por dónde» sigue a los auriculares que se enchufan o desenchufan. */
     private val devices = object : AudioDeviceCallback() {
-        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) { Live.output.value = Routes.output(this@MainActivity) }
-        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) { Live.output.value = Routes.output(this@MainActivity) }
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = refresh()
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = refresh()
     }
 
     private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
@@ -72,6 +73,8 @@ class MainActivity : ComponentActivity() {
         val running by Live.running.collectAsStateWithLifecycle()
         val level by Live.level.collectAsStateWithLifecycle()
         val output by Live.output.collectAsStateWithLifecycle()
+        val mics by Live.mics.collectAsStateWithLifecycle()
+        val mic by Live.mic.collectAsStateWithLifecycle()
         val latency by Live.latency.collectAsStateWithLifecycle()
         val volume by Live.volume.collectAsStateWithLifecycle()
         val alert by Live.alert.collectAsStateWithLifecycle()
@@ -96,6 +99,9 @@ class MainActivity : ComponentActivity() {
                 level = level,
                 latency = latency,
                 output = output,
+                mics = mics,
+                mic = mic,
+                onPickMic = ::pickMic,
                 volume = volume,
                 cap = cap,
                 alert = alert,
@@ -127,6 +133,7 @@ class MainActivity : ComponentActivity() {
         val need = buildList {
             add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= 31 && Prefs.mic == MicKind.BLUETOOTH) add(Manifest.permission.BLUETOOTH_CONNECT)
         }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         when {
             need.isEmpty() -> startListening()
@@ -148,9 +155,33 @@ class MainActivity : ComponentActivity() {
         ListenService.start(this)
     }
 
+    private fun refresh() {
+        Live.output.value = Routes.output(this)
+        Live.mics.value = Routes.mics(this, getString(R.string.input_phone))
+    }
+
+    /** Eligió otro micrófono: se guarda y, si está escuchando, se vuelve a arrancar con ese. */
+    private fun pickMic(k: MicKind) {
+        Prefs.mic = k
+        Live.mic.value = k
+        if (k == MicKind.BLUETOOTH && Build.VERSION.SDK_INT >= 31 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askBt.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            return
+        }
+        ListenService.restart(this)
+    }
+
+    /** Android 12+: permiso para hablar con el auricular Bluetooth. Si lo niega, se intenta igual. */
+    private val askBt = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+        refresh()
+        ListenService.restart(this)
+    }
+
     override fun onStart() {
         super.onStart()
-        Live.output.value = Routes.output(this)
+        refresh()
         am.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
     }
 

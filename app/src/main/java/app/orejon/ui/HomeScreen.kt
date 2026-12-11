@@ -1,5 +1,21 @@
 package app.orejon.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.BluetoothAudio
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Headset
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import app.orejon.audio.Mic
+import app.orejon.audio.MicKind
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -66,6 +82,9 @@ fun HomeScreen(
     level: Float,
     latency: Int,
     output: Output,
+    mics: List<Mic>,
+    mic: MicKind,
+    onPickMic: (MicKind) -> Unit,
     volume: Float,
     cap: Float,
     alert: Alert?,
@@ -100,10 +119,21 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        RouteLine(output)
-        if (output == Output.BLUETOOTH) {
-            Spacer(Modifier.height(8.dp))
-            Hint(Icons.Filled.Warning, stringResource(R.string.bt_delay), O.Atencion)
+        RouteLine(output, mics, mic, onPickMic)
+        val btMic = mic == MicKind.BLUETOOTH && mics.any { it.kind == MicKind.BLUETOOTH }
+        when {
+            btMic && output == Output.BLUETOOTH -> {
+                Spacer(Modifier.height(8.dp))
+                Hint(Icons.Filled.Warning, stringResource(R.string.bt_same_headset), O.Atencion)
+            }
+            btMic -> {
+                Spacer(Modifier.height(8.dp))
+                Hint(Icons.Filled.Info, stringResource(R.string.bt_mic_quality), MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            output == Output.BLUETOOTH -> {
+                Spacer(Modifier.height(8.dp))
+                Hint(Icons.Filled.Warning, stringResource(R.string.bt_delay), O.Atencion)
+            }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -121,9 +151,13 @@ fun HomeScreen(
     }
 }
 
-/** «🎤 Teléfono → 🎧 Cable»: de dónde escucha y por dónde sale, en una línea. */
+/**
+ * De dónde escucha y por dónde sale. El micrófono se toca para elegir otro (beta 3);
+ * los auriculares los elige Android (el mejor conectado).
+ */
 @Composable
-private fun RouteLine(output: Output) {
+private fun RouteLine(output: Output, mics: List<Mic>, mic: MicKind, onPickMic: (MicKind) -> Unit) {
+    val ctx = LocalContext.current
     val outIcon = when (output) {
         Output.WIRED -> Icons.Filled.Headphones
         Output.USB -> Icons.Filled.Usb
@@ -131,28 +165,92 @@ private fun RouteLine(output: Output) {
         Output.NONE -> Icons.Filled.HeadsetOff
     }
     val none = output == Output.NONE
-    Row(
+    val current = mics.firstOrNull { it.kind == mic }
+    var open by remember { mutableStateOf(false) }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)),
     ) {
-        Icon(Icons.Filled.Mic, null, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.input_phone), fontSize = 18.sp)
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.padding(horizontal = 10.dp).size(24.dp))
-        Icon(outIcon, null, modifier = Modifier.size(28.dp), tint = if (none) O.Atencion else MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.width(6.dp))
-        Text(
-            stringResource(ListenService.outputName(output)),
-            fontSize = 18.sp,
-            color = if (none) O.Atencion else MaterialTheme.colorScheme.onSurface,
-            fontWeight = if (none) FontWeight.Bold else FontWeight.Normal,
-        )
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { open = true }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(micIcon(mic), null, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (current != null) ListenService.micLabel(ctx, current) else stringResource(R.string.mic_not_connected, micKindName(mic)),
+                    fontSize = 18.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (current == null) O.Atencion else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Filled.ArrowDropDown, stringResource(R.string.mic_choose), modifier = Modifier.size(32.dp))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                Text(
+                    stringResource(R.string.mic_choose),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                for (m in mics) {
+                    DropdownMenuItem(
+                        text = { Text(ListenService.micLabel(ctx, m), fontSize = 18.sp) },
+                        leadingIcon = { Icon(micIcon(m.kind), null) },
+                        trailingIcon = { if (m.kind == mic) Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary) },
+                        onClick = { open = false; onPickMic(m.kind) },
+                    )
+                }
+                if (mics.none { it.kind == MicKind.BLUETOOTH }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.mic_bt_none), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        leadingIcon = { Icon(Icons.Filled.Bluetooth, null) },
+                        enabled = false,
+                        onClick = {},
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.ArrowDownward, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(14.dp))
+            Icon(outIcon, null, modifier = Modifier.size(28.dp), tint = if (none) O.Atencion else MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(ListenService.outputName(output)),
+                fontSize = 18.sp,
+                color = if (none) O.Atencion else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (none) FontWeight.Bold else FontWeight.Normal,
+            )
+        }
     }
 }
+
+private fun micIcon(k: MicKind) = when (k) {
+    MicKind.PHONE -> Icons.Filled.Mic
+    MicKind.USB -> Icons.Filled.Usb
+    MicKind.WIRED -> Icons.Filled.Headset
+    MicKind.BLUETOOTH -> Icons.Filled.BluetoothAudio
+}
+
+@Composable
+private fun micKindName(k: MicKind) = stringResource(
+    when (k) {
+        MicKind.PHONE -> R.string.input_phone
+        MicKind.USB -> R.string.mic_kind_usb
+        MicKind.WIRED -> R.string.mic_kind_wired
+        MicKind.BLUETOOTH -> R.string.mic_kind_bluetooth
+    },
+)
 
 @Composable
 private fun Hint(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color) {

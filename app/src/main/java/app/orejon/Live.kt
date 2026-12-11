@@ -18,6 +18,9 @@ object Live {
     /** Atraso aproximado en ms (micrófono + salida), o -1 si no se sabe. */
     val latency = MutableStateFlow(-1)
     val output = MutableStateFlow(Output.NONE)
+    /** Micrófonos conectados (el del teléfono siempre primero) y el elegido. */
+    val mics = MutableStateFlow<List<app.orejon.audio.Mic>>(emptyList())
+    val mic = MutableStateFlow(app.orejon.audio.MicKind.PHONE)
     /** Volumen del deslizador 0..1. El motor lo lee en cada bloque. */
     val volume = MutableStateFlow(0.5f)
     val alert = MutableStateFlow<Alert?>(null)

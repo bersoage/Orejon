@@ -39,19 +39,46 @@ class Engine(
     /** Tope del limitador: -3 dBFS. Fijo; el tope que elige Ber es el del deslizador. */
     private val ceiling = dbToLin(-3f)
 
-    @SuppressLint("MissingPermission") // el servicio solo arranca con el permiso del micrófono concedido
-    fun start(output: AudioDeviceInfo?) {
+    /**
+     * Arranca en otro hilo (el micrófono Bluetooth puede tardar unos segundos en conectar).
+     * Si algo falla, avisa por [onFail]: [BtMicException] si fue el Bluetooth.
+     * [output] es el auricular elegido; [outKind] su tipo; [mic] de dónde escuchar.
+     */
+    fun start(output: AudioDeviceInfo?, outKind: app.orejon.Output, mic: Mic) {
         if (running) return
+        running = true
+        thread = Thread({ run(output, outKind, mic) }, "orejon-audio").apply { start() }
+    }
+
+    private fun run(output: AudioDeviceInfo?, outKind: app.orejon.Output, mic: Mic) {
         val am = ctx.getSystemService(AudioManager::class.java)
+        val bt = mic.kind == MicKind.BLUETOOTH
+        try {
+            if (bt) Bt.on(ctx, am)
+            if (!running) return
+            open(am, output, outKind, mic)
+        } catch (e: Throwable) {
+            if (running) { running = false; onFail(e) }
+        } finally {
+            if (bt) Bt.off(am) // siempre: que el teléfono no quede en modo llamada
+        }
+    }
+
+    @SuppressLint("MissingPermission") // el servicio solo arranca con el permiso del micrófono concedido
+    private fun open(am: AudioManager, output: AudioDeviceInfo?, outKind: app.orejon.Output, mic: Mic) {
         val rate = am.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull() ?: 48000
         val frames = (am.getProperty(AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER)?.toIntOrNull() ?: 256).coerceIn(64, 1024)
+        val bt = mic.kind == MicKind.BLUETOOTH
+        // Micrófono y salida en el mismo auricular Bluetooth: el sonido también va por el modo llamada.
+        val callOut = bt && outKind == app.orejon.Output.BLUETOOTH
 
         val inFmt = AudioFormat.Builder().setSampleRate(rate)
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
         val minIn = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = AudioRecord.Builder()
             // VOICE_RECOGNITION: sin los filtros de llamada de MIC (cancelación de eco, etc.), que suman atraso.
-            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            // El Bluetooth solo se puede abrir como llamada: VOICE_COMMUNICATION.
+            .setAudioSource(if (bt) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION)
             .setAudioFormat(inFmt)
             .setBufferSizeInBytes(maxOf(minIn, frames * 2 * 4))
             .build()
@@ -62,7 +89,8 @@ class Engine(
         val track = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    AudioAttributes.Builder()
+                        .setUsage(if (callOut) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
                 )
                 .setAudioFormat(outFmt)
@@ -77,13 +105,15 @@ class Engine(
             rec.release(); track.release()
             throw IllegalStateException("audio no inicializado (mic ${rec.state}, salida ${track.state})")
         }
-        if (output != null) track.setPreferredDevice(output)
-        Routes.phoneMic(ctx)?.let { rec.setPreferredDevice(it) }
+        // Con todo por el mismo Bluetooth, el modo llamada ya manda el sonido ahí: no forzar el auricular de música.
+        if (output != null && !callOut) track.setPreferredDevice(output)
+        // Bluetooth: lo rutea el modo llamada (en Android 12+ el dispositivo de la lista es la salida, no sirve acá).
+        if (!bt) (mic.dev ?: Routes.phoneMic(ctx))?.let { rec.setPreferredDevice(it) }
         // Cola de salida mínima: dos bloques. Si se corta, el hilo la agranda de a un bloque.
         track.bufferSizeInFrames = (frames * 2).coerceAtMost(track.bufferCapacityInFrames)
+        Log.i(TAG, "micrófono: ${mic.kind} ${mic.name}")
 
-        running = true
-        thread = Thread({ loop(rec, track, rate, frames) }, "orejon-audio").apply { start() }
+        loop(rec, track, rate, frames)
     }
 
     private fun loop(rec: AudioRecord, track: AudioTrack, rate: Int, frames: Int) {
@@ -183,7 +213,7 @@ class Engine(
 
     fun stop() {
         running = false
-        thread?.join(500)
+        thread?.join(2000) // incluye devolver el Bluetooth a la normalidad
         thread = null
     }
 

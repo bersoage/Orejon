@@ -10,12 +10,18 @@ object Prefs {
     fun init(c: Context) {
         p = c.getSharedPreferences("orejon", Context.MODE_PRIVATE)
         Live.volume.value = volume.coerceAtMost(cap)
+        Live.mic.value = mic
     }
 
     /** Volumen del deslizador, 0..1. */
     var volume: Float
         get() = p.getFloat("volume", 0.5f)
         set(v) = p.edit().putFloat("volume", v).apply()
+
+    /** De dónde escuchar (beta 3). */
+    var mic: app.orejon.audio.MicKind
+        get() = runCatching { app.orejon.audio.MicKind.valueOf(p.getString("mic", "PHONE")!!) }.getOrDefault(app.orejon.audio.MicKind.PHONE)
+        set(v) = p.edit().putString("mic", v.name).apply()
 
     /** Tope de volumen: el deslizador no pasa de acá. Entre 0.5 y 1. */
     var cap: Float
