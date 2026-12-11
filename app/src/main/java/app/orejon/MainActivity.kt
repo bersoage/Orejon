@@ -1,0 +1,159 @@
+package app.orejon
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.orejon.audio.Routes
+import app.orejon.ui.HomeScreen
+import app.orejon.ui.OrejonTheme
+import app.orejon.ui.SettingsScreen
+import app.orejon.update.UpdateDialog
+import app.orejon.update.UpdateState
+import app.orejon.update.Updater
+
+class MainActivity : ComponentActivity() {
+    private val updates = UpdateState()
+    private val am by lazy { getSystemService(AudioManager::class.java) }
+
+    /** Con la app adelante, la línea «De dónde → Por dónde» sigue a los auriculares que se enchufan o desenchufan. */
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) { Live.output.value = Routes.output(this@MainActivity) }
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) { Live.output.value = Routes.output(this@MainActivity) }
+    }
+
+    private val askPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        // Lo que cuenta es el micrófono: sin permiso de notificaciones igual escucha.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
+        else Live.show(Alert.Kind.ERROR, R.string.alert_no_mic_permission)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        Updater.cleanup(this)
+        setContent {
+            OrejonTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.safeDrawingPadding()) { Content() }
+                }
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Content() {
+        val running by Live.running.collectAsStateWithLifecycle()
+        val level by Live.level.collectAsStateWithLifecycle()
+        val output by Live.output.collectAsStateWithLifecycle()
+        val volume by Live.volume.collectAsStateWithLifecycle()
+        val alert by Live.alert.collectAsStateWithLifecycle()
+        var cap by remember { mutableFloatStateOf(Prefs.cap) }
+        var settings by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) { updates.checkOnStart() }
+
+        if (settings) {
+            SettingsScreen(
+                cap = cap,
+                onCap = { c ->
+                    cap = c; Prefs.cap = c
+                    if (Live.volume.value > c) setVolume(c)
+                },
+                updates = updates,
+                onBack = { settings = false },
+            )
+        } else {
+            HomeScreen(
+                running = running,
+                level = level,
+                output = output,
+                volume = volume,
+                cap = cap,
+                alert = alert,
+                onToggle = { if (running) ListenService.stop(this) else tryListen() },
+                onVolume = ::setVolume,
+                onCloseAlert = { Live.alert.value = null },
+                onSettings = { settings = true },
+            )
+        }
+        UpdateDialog(updates)
+    }
+
+    private fun setVolume(v: Float) {
+        Live.volume.value = v
+        Prefs.volume = v
+        // Aviso de volumen alto, una sola vez y en pantalla (REQUISITOS §8)
+        if (v >= Prefs.LOUD && !Prefs.warnedLoud) {
+            Prefs.warnedLoud = true
+            Live.show(Alert.Kind.WARN, R.string.alert_loud)
+        }
+    }
+
+    private fun tryListen() {
+        if (Routes.best(this) == null) {
+            Live.show(Alert.Kind.WARN, R.string.alert_no_headphones)
+            Buzz.alert(this)
+            return
+        }
+        val need = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        when {
+            need.isEmpty() -> startListening()
+            Manifest.permission.RECORD_AUDIO in need && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) &&
+                getSharedPreferences("orejon", 0).getBoolean("asked_mic", false) -> {
+                // Android ya no deja volver a preguntar: abrir los ajustes de la app.
+                Live.show(Alert.Kind.ERROR, R.string.alert_no_mic_permission)
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            else -> {
+                getSharedPreferences("orejon", 0).edit().putBoolean("asked_mic", true).apply()
+                askPermissions.launch(need.toTypedArray())
+            }
+        }
+    }
+
+    private fun startListening() {
+        if (Live.alert.value?.kind != Alert.Kind.INFO) Live.alert.value = null
+        ListenService.start(this)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Live.output.value = Routes.output(this)
+        am.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
+    }
+
+    override fun onStop() {
+        am.unregisterAudioDeviceCallback(devices)
+        super.onStop()
+    }
+}

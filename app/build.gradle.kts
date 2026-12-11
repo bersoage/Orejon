@@ -1,0 +1,74 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Número de beta: lo pone GitHub Actions al compilar. Compilado a mano queda en 0 ("dev").
+val beta = System.getenv("BETA")?.toIntOrNull() ?: 0
+
+// Firma: el keystore NUNCA va al repo. En el CI se arma con los secretos del repositorio.
+val keystoreFile = System.getenv("KEYSTORE_FILE")
+
+android {
+    namespace = "app.orejon"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "app.orejon"
+        minSdk = 28 // DynamicsProcessing (docs/PENDIENTES.md, punto 1)
+        targetSdk = 35
+        versionCode = if (beta > 0) beta else 1
+        versionName = if (beta > 0) "beta $beta" else "dev"
+        buildConfigField("int", "BETA", "$beta")
+    }
+
+    signingConfigs {
+        if (keystoreFile != null) {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Sin los secretos (compilación local o de prueba) se firma con la clave de depuración y NO se publica.
+            signingConfig = if (keystoreFile != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
+    implementation(composeBom)
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
+}

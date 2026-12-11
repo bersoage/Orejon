@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orejón: una oreja grandota que escucha -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+        <path android:fillColor="@color/icono_fondo" android:pathData="M54,4 A50,50 0 1,1 53.99,4 Z" />
+        <path android:strokeColor="@color/acento" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M44,50 C44,37 52,30 61,30 C71,30 78,38 78,48 C78,57 72,61 69,65 C66,69 67,75 62,78 C57,81 51,79 50,74" />
+        <path android:strokeColor="@color/acento" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M54,50 C54,44 57,40 62,40 C67,40 69,45 68,49 C67,53 62,54 62,59" />
+        <path android:strokeColor="@color/acento" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M35,44 C32,49 32,55 35,60" />
+        <path android:strokeColor="@color/acento" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M28,39 C22,47 22,57 28,65" />
+</vector>
