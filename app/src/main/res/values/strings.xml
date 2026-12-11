@@ -18,6 +18,9 @@
     <string name="output_bluetooth">Bluetooth</string>
     <string name="output_none">No headphones</string>
     <string name="route_line">%1$s → %2$s</string>
+    <string name="latency_ms">Delay ≈ %1$d ms</string>
+    <string name="latency_unknown">Delay: measuring…</string>
+    <string name="latency_try_wired">Bluetooth adds most of this. A USB-C cable (e.g. a USB DAC) is much faster.</string>
     <string name="bt_delay">Bluetooth adds 150–250 ms of delay: lip-reading gets harder. Wired is better.</string>
 
     <!-- Avisos (siempre en pantalla y con vibración) -->

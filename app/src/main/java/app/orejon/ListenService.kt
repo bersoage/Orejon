@@ -72,7 +72,7 @@ class ListenService : Service() {
         if (out == null) { stopListening(Alert(Alert.Kind.WARN, R.string.alert_no_headphones)); return }
         Live.output.value = Routes.output(this)
 
-        val e = Engine(this, { Live.volume.value }, { Live.level.value = it }) { err ->
+        val e = Engine(this, { Live.volume.value }, { Live.level.value = it }, { Live.latency.value = it }) { err ->
             Log.e(TAG, "el audio se cayó", err)
             main.post { stopListening(Alert(Alert.Kind.ERROR, R.string.alert_audio_failed)) }
         }
@@ -105,6 +105,7 @@ class ListenService : Service() {
         wake = null
         Live.running.value = false
         Live.level.value = 0f
+        Live.latency.value = -1
         if (alert != null) {
             Live.alert.value = alert
             Buzz.alert(this)

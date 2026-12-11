@@ -21,7 +21,7 @@ Se usó la opción recomendada en lo que tocaba la beta 1. Cambia si Ber decide 
 - 2: si se desconectan los auriculares, pausa y avisa (franja en pantalla, notificación y vibración).
 - 9: diseño provisorio: tema oscuro/claro con acento naranja, ícono de una oreja con ondas, botón gigante con el anillo medidor.
 - Sin auriculares no arranca (el parlante acopla; el modo parlante con detector de acople va en la beta 2).
-- Fuente del micrófono: `MIC`. Tope del limitador: -3 dBFS fijo. Volumen de -30 a +24 dB; tope por defecto 80 %.
+- Fuente del micrófono: `VOICE_RECOGNITION` (desde la beta 2; en la 1 era `MIC`). Tope del limitador: -3 dBFS fijo. Volumen de -30 a +24 dB; tope por defecto 80 %.
 - Idiomas: inglés y español; los otros 11, después.
 
 ## Preguntas para probar en el teléfono de Ber (no se pueden saber desde el código)

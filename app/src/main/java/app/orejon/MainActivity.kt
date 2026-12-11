@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         val running by Live.running.collectAsStateWithLifecycle()
         val level by Live.level.collectAsStateWithLifecycle()
         val output by Live.output.collectAsStateWithLifecycle()
+        val latency by Live.latency.collectAsStateWithLifecycle()
         val volume by Live.volume.collectAsStateWithLifecycle()
         val alert by Live.alert.collectAsStateWithLifecycle()
         var cap by remember { mutableFloatStateOf(Prefs.cap) }
@@ -93,6 +94,7 @@ class MainActivity : ComponentActivity() {
             HomeScreen(
                 running = running,
                 level = level,
+                latency = latency,
                 output = output,
                 volume = volume,
                 cap = cap,

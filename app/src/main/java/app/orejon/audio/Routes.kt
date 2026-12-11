@@ -10,7 +10,8 @@ import app.orejon.Output
 object Routes {
     private fun kind(d: AudioDeviceInfo): Output = when (d.type) {
         AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> Output.WIRED
-        AudioDeviceInfo.TYPE_USB_HEADSET -> Output.USB
+        // Beta 2: placas USB-C como el FiiO BTR13 por cable aparecen como «dispositivo USB», no como «auricular USB».
+        AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_ACCESSORY -> Output.USB
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_HEARING_AID -> Output.BLUETOOTH
         else -> if (Build.VERSION.SDK_INT >= 31 && d.type == AudioDeviceInfo.TYPE_BLE_HEADSET) Output.BLUETOOTH else Output.NONE
     }
@@ -24,4 +25,9 @@ object Routes {
     }
 
     fun output(ctx: Context): Output = best(ctx)?.let { kind(it) } ?: Output.NONE
+
+    /** El micrófono del teléfono, para que no se lo lleve un auricular o una placa USB que también tenga micrófono. */
+    fun phoneMic(ctx: Context): AudioDeviceInfo? =
+        ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
 }

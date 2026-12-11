@@ -64,6 +64,7 @@ import app.orejon.R
 fun HomeScreen(
     running: Boolean,
     level: Float,
+    latency: Int,
     output: Output,
     volume: Float,
     cap: Float,
@@ -113,6 +114,7 @@ fun HomeScreen(
             style = MaterialTheme.typography.titleLarge,
             color = if (running) O.Escuchando else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (running) Latency(latency, output)
 
         Spacer(Modifier.height(28.dp))
         VolumeSlider(volume, cap, onVolume)
@@ -195,6 +197,36 @@ private fun BigButton(running: Boolean, level: Float, onToggle: () -> Unit) {
                 Text(label.uppercase(), fontSize = 30.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             }
         }
+    }
+}
+
+/**
+ * Atraso aproximado (beta 2), para comparar cable contra Bluetooth con números.
+ * Hasta 60 ms casi no se nota; más de 150 ms complica leer los labios.
+ */
+@Composable
+private fun Latency(ms: Int, output: Output) {
+    val known = ms >= 0
+    val color = when {
+        !known -> MaterialTheme.colorScheme.onSurfaceVariant
+        ms <= 60 -> O.Escuchando
+        ms <= 150 -> O.Atencion
+        else -> O.Error
+    }
+    Text(
+        if (known) stringResource(R.string.latency_ms, ms) else stringResource(R.string.latency_unknown),
+        color = color,
+        fontSize = 18.sp,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    if (known && ms > 150 && output == Output.BLUETOOTH) {
+        Text(
+            stringResource(R.string.latency_try_wired),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 15.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 2.dp),
+        )
     }
 }
 

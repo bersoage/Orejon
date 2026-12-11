@@ -15,6 +15,9 @@
     <string name="output_bluetooth">Bluetooth</string>
     <string name="output_none">Sin auriculares</string>
     <string name="route_line">%1$s → %2$s</string>
+    <string name="latency_ms">Atraso ≈ %1$d ms</string>
+    <string name="latency_unknown">Atraso: midiendo…</string>
+    <string name="latency_try_wired">La mayor parte la pone el Bluetooth. Por cable USB-C (por ejemplo, una placa USB) es mucho más rápido.</string>
     <string name="bt_delay">Por Bluetooth llega con 150 a 250 ms de atraso: cuesta más leer los labios. Con cable es mejor.</string>
 
     <string name="alert_no_headphones">Conecta auriculares (cable, USB-C o Bluetooth). Sin ellos, el parlante acoplaría.</string>

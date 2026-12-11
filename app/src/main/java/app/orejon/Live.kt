@@ -15,6 +15,8 @@ object Live {
     val running = MutableStateFlow(false)
     /** Nivel de entrada 0..1 (para el anillo del botón). */
     val level = MutableStateFlow(0f)
+    /** Atraso aproximado en ms (micrófono + salida), o -1 si no se sabe. */
+    val latency = MutableStateFlow(-1)
     val output = MutableStateFlow(Output.NONE)
     /** Volumen del deslizador 0..1. El motor lo lee en cada bloque. */
     val volume = MutableStateFlow(0.5f)
