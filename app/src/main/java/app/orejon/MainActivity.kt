@@ -79,6 +79,8 @@ class MainActivity : ComponentActivity() {
         val band by Live.band.collectAsStateWithLifecycle()
         val volume by Live.volume.collectAsStateWithLifecycle()
         val alert by Live.alert.collectAsStateWithLifecycle()
+        val sound by Live.sound.collectAsStateWithLifecycle()
+        val noiseAvailable by Live.noiseAvailable.collectAsStateWithLifecycle()
         var cap by remember { mutableFloatStateOf(Prefs.cap) }
         var settings by remember { mutableStateOf(false) }
 
@@ -91,6 +93,8 @@ class MainActivity : ComponentActivity() {
                     cap = c; Prefs.cap = c
                     if (Live.volume.value > c) setVolume(c)
                 },
+                sound = sound,
+                onSound = ::setSound,
                 updates = updates,
                 onBack = { settings = false },
             )
@@ -111,9 +115,19 @@ class MainActivity : ComponentActivity() {
                 onVolume = ::setVolume,
                 onCloseAlert = { Live.alert.value = null },
                 onSettings = { settings = true },
+                sound = sound,
+                noiseAvailable = noiseAvailable,
+                onSound = ::setSound,
             )
         }
         UpdateDialog(updates)
+    }
+
+    /** Sonido (beta 5). El reductor de ruido cambia el micrófono, así que reinicia el audio; lo demás va en vivo. */
+    private fun setSound(s: app.orejon.audio.Sound) {
+        val restart = s.noise != Live.sound.value.noise
+        Prefs.sound = s
+        if (restart) ListenService.restart(this)
     }
 
     private fun setVolume(v: Float) {

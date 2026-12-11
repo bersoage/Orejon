@@ -39,7 +39,14 @@ import app.orejon.update.Updater
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(cap: Float, onCap: (Float) -> Unit, updates: UpdateState, onBack: () -> Unit) {
+fun SettingsScreen(
+    cap: Float,
+    onCap: (Float) -> Unit,
+    sound: app.orejon.audio.Sound,
+    onSound: (app.orejon.audio.Sound) -> Unit,
+    updates: UpdateState,
+    onBack: () -> Unit,
+) {
     BackHandler(onBack = onBack)
     val scope = rememberCoroutineScope()
     Column(
@@ -65,6 +72,8 @@ fun SettingsScreen(cap: Float, onCap: (Float) -> Unit, updates: UpdateState, onB
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.limiter_always), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+
+        Section(stringResource(R.string.sound)) { SoundSettings(sound, onSound) }
 
         Section(stringResource(R.string.updates)) {
             Button(onClick = { scope.launch { updates.checkNow() } }, enabled = !updates.checking) {

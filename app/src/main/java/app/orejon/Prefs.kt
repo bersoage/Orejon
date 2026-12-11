@@ -11,7 +11,23 @@ object Prefs {
         p = c.getSharedPreferences("orejon", Context.MODE_PRIVATE)
         Live.volume.value = volume.coerceAtMost(cap)
         Live.mic.value = mic
+        Live.sound.value = sound
     }
+
+    /** Ajustes de sonido (beta 5). */
+    var sound: app.orejon.audio.Sound
+        get() = app.orejon.audio.Sound(
+            noise = p.getBoolean("noise", false),
+            gate = p.getBoolean("gate", false),
+            lowCut = p.getBoolean("low_cut", true),
+            eq = runCatching { app.orejon.audio.EqPreset.valueOf(p.getString("eq", "VOICES")!!) }.getOrDefault(app.orejon.audio.EqPreset.VOICES),
+            balance = p.getFloat("balance", 0f),
+        )
+        set(v) {
+            p.edit().putBoolean("noise", v.noise).putBoolean("gate", v.gate).putBoolean("low_cut", v.lowCut)
+                .putString("eq", v.eq.name).putFloat("balance", v.balance).apply()
+            Live.sound.value = v
+        }
 
     /** Volumen del deslizador, 0..1. */
     var volume: Float

@@ -56,6 +56,7 @@ class UpdateState {
         checking = false
         val r = res.getOrNull()
         when {
+            r == null && res.exceptionOrNull() is PrivateRepoException -> message = t(R.string.repo_private)
             r == null -> message = t(R.string.github_failed, res.exceptionOrNull()?.message)
             Updater.installed == 0 -> { latest = r; message = t(R.string.dev_latest, r.beta); showDialog = true }
             r.beta > Updater.installed -> { latest = r; message = t(R.string.new_beta, r.beta); showDialog = true }

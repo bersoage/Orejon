@@ -93,6 +93,9 @@ fun HomeScreen(
     onVolume: (Float) -> Unit,
     onCloseAlert: () -> Unit,
     onSettings: () -> Unit,
+    sound: app.orejon.audio.Sound,
+    noiseAvailable: Boolean,
+    onSound: (app.orejon.audio.Sound) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -150,6 +153,8 @@ fun HomeScreen(
 
         Spacer(Modifier.height(28.dp))
         VolumeSlider(volume, cap, onVolume)
+        Spacer(Modifier.height(24.dp))
+        SoundControls(sound, noiseAvailable, onSound)
     }
 }
 

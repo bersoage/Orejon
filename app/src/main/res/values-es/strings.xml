@@ -36,6 +36,25 @@
     <string name="band_16">Calidad del micrófono: ≈ 16 kHz (llamada buena)</string>
     <string name="band_full">Calidad del micrófono: completa</string>
     <string name="band_unknown">Calidad del micrófono: habla para medirla…</string>
+    <string name="sound">Sonido</string>
+    <string name="eq_title">Sonido</string>
+    <string name="eq_voices">Voces</string>
+    <string name="eq_treble">Agudos+</string>
+    <string name="eq_street">Calle</string>
+    <string name="eq_flat">Plano</string>
+    <string name="noise_reducer">Reductor de ruido</string>
+    <string name="noise_reducer_help">Limpia el fondo, pero solo oye lo que está cerca. Apagado: oye también lo lejano.</string>
+    <string name="noise_unavailable">Este teléfono no tiene reductor de ruido propio.</string>
+    <string name="gate">Silencio limpio</string>
+    <string name="gate_help">Baja el soplido cuando nadie habla.</string>
+    <string name="low_cut">Cortar retumbe</string>
+    <string name="low_cut_help">Quita los sonidos muy graves (viento, motores, zumbido).</string>
+    <string name="balance">Balance</string>
+    <string name="balance_center">Centro</string>
+    <string name="balance_left">Izquierda %1$d %%</string>
+    <string name="balance_right">Derecha %1$d %%</string>
+    <string name="left_short">I</string>
+    <string name="right_short">D</string>
     <string name="bt_delay">Por Bluetooth llega con 150 a 250 ms de atraso: cuesta más leer los labios. Con cable es mejor.</string>
 
     <string name="alert_no_headphones">Conecta auriculares (cable, USB-C o Bluetooth). Sin ellos, el parlante acoplaría.</string>
@@ -68,6 +87,7 @@
     <string name="download_cut">la descarga se interrumpió</string>
     <string name="file_save_failed">no se pudo guardar el archivo</string>
     <string name="no_installer">sin instalador</string>
+    <string name="repo_private">GitHub no muestra las betas: el repositorio de Orejón es privado. Descarga la nueva a mano desde el link (con tu cuenta de GitHub).</string>
     <string name="searching">Buscando…</string>
     <string name="github_failed">No se pudo consultar GitHub (%1$s). Revisa la conexión.</string>
     <string name="dev_latest">Versión de desarrollo. La última publicada es la beta %1$s.</string>

@@ -125,3 +125,100 @@ class BandMeter(private val sampleRate: Int) {
         }
     }
 }
+
+/** Filtro biquad genérico (RBJ). Beta 5: ecualizador y corte de graves. */
+class Biquad private constructor(
+    private val b0: Float, private val b1: Float, private val b2: Float,
+    private val a1: Float, private val a2: Float,
+) {
+    private var z1 = 0f; private var z2 = 0f
+
+    fun process(x: Float): Float {
+        val y = b0 * x + z1
+        z1 = b1 * x - a1 * y + z2
+        z2 = b2 * x - a2 * y
+        return y
+    }
+
+    companion object {
+        private fun make(b0: Double, b1: Double, b2: Double, a0: Double, a1: Double, a2: Double) =
+            Biquad((b0 / a0).toFloat(), (b1 / a0).toFloat(), (b2 / a0).toFloat(), (a1 / a0).toFloat(), (a2 / a0).toFloat())
+
+        /** Realce o recorte de [db] alrededor de [freq]. */
+        fun peaking(freq: Float, q: Float, db: Float, rate: Int): Biquad {
+            val a = 10.0.pow(db / 40.0); val w = 2 * Math.PI * freq / rate
+            val cs = kotlin.math.cos(w); val al = kotlin.math.sin(w) / (2 * q)
+            return make(1 + al * a, -2 * cs, 1 - al * a, 1 + al / a, -2 * cs, 1 - al / a)
+        }
+
+        /** Sube o baja [db] todo lo que está por debajo de [freq]. */
+        fun lowShelf(freq: Float, db: Float, rate: Int): Biquad {
+            val a = 10.0.pow(db / 40.0); val w = 2 * Math.PI * freq / rate
+            val cs = kotlin.math.cos(w); val al = kotlin.math.sin(w) / 2 * kotlin.math.sqrt(2.0)
+            val sa = 2 * kotlin.math.sqrt(a) * al
+            return make(
+                a * ((a + 1) - (a - 1) * cs + sa), 2 * a * ((a - 1) - (a + 1) * cs), a * ((a + 1) - (a - 1) * cs - sa),
+                (a + 1) + (a - 1) * cs + sa, -2 * ((a - 1) + (a + 1) * cs), (a + 1) + (a - 1) * cs - sa,
+            )
+        }
+
+        /** Sube o baja [db] todo lo que está por encima de [freq]. */
+        fun highShelf(freq: Float, db: Float, rate: Int): Biquad {
+            val a = 10.0.pow(db / 40.0); val w = 2 * Math.PI * freq / rate
+            val cs = kotlin.math.cos(w); val al = kotlin.math.sin(w) / 2 * kotlin.math.sqrt(2.0)
+            val sa = 2 * kotlin.math.sqrt(a) * al
+            return make(
+                a * ((a + 1) + (a - 1) * cs + sa), -2 * a * ((a - 1) + (a + 1) * cs), a * ((a + 1) + (a - 1) * cs - sa),
+                (a + 1) - (a - 1) * cs + sa, 2 * ((a - 1) - (a + 1) * cs), (a + 1) - (a - 1) * cs - sa,
+            )
+        }
+    }
+}
+
+/** Atajos de ecualizador (beta 5). */
+enum class EqPreset { VOICES, TREBLE, STREET, FLAT;
+
+    fun filters(rate: Int): Array<Biquad> = when (this) {
+        VOICES -> arrayOf(Biquad.lowShelf(250f, -6f, rate), Biquad.peaking(2000f, 0.8f, 6f, rate))
+        TREBLE -> arrayOf(Biquad.highShelf(2000f, 10f, rate), Biquad.peaking(4000f, 1f, 4f, rate))
+        STREET -> arrayOf(Biquad.lowShelf(300f, -10f, rate), Biquad.peaking(2500f, 1f, 6f, rate))
+        FLAT -> emptyArray()
+    }
+}
+
+/**
+ * "Silencio limpio" (beta 5): expansor hacia abajo. Por debajo de [thresholdDb] baja el sonido de a 1:3, hasta
+ * [floorDb] como mucho. Abre rápido (no se come el principio de las palabras) y cierra lento (no corta las colas).
+ */
+class Gate(sampleRate: Int, private val thresholdDb: Float = -50f, private val floorDb: Float = -24f) {
+    private val att = kotlin.math.exp(-1.0 / (0.002 * sampleRate)).toFloat()
+    private val rel = kotlin.math.exp(-1.0 / (0.100 * sampleRate)).toFloat()
+    private val gAtt = kotlin.math.exp(-1.0 / (0.003 * sampleRate)).toFloat()
+    private val gRel = kotlin.math.exp(-1.0 / (0.150 * sampleRate)).toFloat()
+    private var env = 0f
+    private var g = 1f
+
+    fun process(x: Float): Float {
+        val a = abs(x)
+        env = if (a > env) att * env + (1 - att) * a else rel * env + (1 - rel) * a
+        val under = thresholdDb - linToDb(env)
+        val want = if (under <= 0f) 1f else dbToLin(maxOf(floorDb, -2f * under)) // 1:3 → baja 2 dB por cada dB
+        g = if (want > g) gAtt * g + (1 - gAtt) * want else gRel * g + (1 - gRel) * want
+        return x * g
+    }
+}
+
+/** Balance izquierda/derecha: -1 (todo izquierda) .. 1 (todo derecha). Nunca sube, solo baja el otro lado. */
+fun balanceGains(b: Float): Pair<Float, Float> {
+    val c = b.coerceIn(-1f, 1f)
+    return Pair(if (c > 0) 1f - c else 1f, if (c < 0) 1f + c else 1f)
+}
+
+/** Ajustes de sonido (beta 5). El motor los lee en cada bloque. */
+data class Sound(
+    val noise: Boolean = false,
+    val gate: Boolean = false,
+    val lowCut: Boolean = true,
+    val eq: EqPreset = EqPreset.VOICES,
+    val balance: Float = 0f,
+)

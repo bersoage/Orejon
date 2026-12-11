@@ -95,7 +95,7 @@ class ListenService : Service() {
         if (chosen == null && Prefs.mic != MicKind.PHONE) Live.show(Alert.Kind.INFO, R.string.alert_mic_fallback)
         micKind = mic.kind
 
-        val e = Engine(this, { Live.volume.value }, { Live.level.value = it }, { Live.latency.value = it }, { Live.band.value = it }) { err ->
+        val e = Engine(this, { Live.volume.value }, { Live.sound.value }, { Live.level.value = it }, { Live.latency.value = it }, { Live.band.value = it }, { Live.noiseAvailable.value = it }) { err ->
             Log.e(TAG, "el audio se cayó", err)
             val text = when {
                 err is BtMicException -> R.string.alert_bt_failed

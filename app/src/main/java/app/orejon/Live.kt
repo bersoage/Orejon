@@ -25,6 +25,10 @@ object Live {
     val mic = MutableStateFlow(app.orejon.audio.MicKind.PHONE)
     /** Volumen del deslizador 0..1. El motor lo lee en cada bloque. */
     val volume = MutableStateFlow(0.5f)
+    /** Reductor de ruido, silencio limpio, corte de graves, ecualizador y balance (beta 5). */
+    val sound = MutableStateFlow(app.orejon.audio.Sound())
+    /** El teléfono tiene reductor de ruido propio (se sabe al escuchar). */
+    val noiseAvailable = MutableStateFlow(true)
     val alert = MutableStateFlow<Alert?>(null)
 
     fun show(kind: Alert.Kind, textRes: Int) { alert.value = Alert(kind, textRes) }

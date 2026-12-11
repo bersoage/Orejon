@@ -16,6 +16,9 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
+/** GitHub contestó 404: con el repo privado no deja ver las betas sin cuenta. */
+class PrivateRepoException : java.io.IOException("404")
+
 /** Una beta publicada en GitHub Releases. */
 data class Release(val beta: Int, val notes: String, val apkUrl: String)
 
@@ -39,6 +42,9 @@ object Updater {
         if (api.isSuccess) return@withContext api
         val web = runCatching { fromWeb() }
         if (web.isSuccess) return@withContext web
+        if (api.exceptionOrNull() is PrivateRepoException && web.exceptionOrNull() is PrivateRepoException) {
+            return@withContext Result.failure(PrivateRepoException())
+        }
         Result.failure(java.io.IOException(
             "GitHub: " + (api.exceptionOrNull()?.message ?: "?") + " / página: " + (web.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName } ?: "?"),
         ))
@@ -54,6 +60,7 @@ object Updater {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             c.setRequestProperty("User-Agent", "Orejon")
             val code = c.responseCode
+            if (code == 404) throw PrivateRepoException()
             if (code != 200) {
                 val limit = c.getHeaderField("X-RateLimit-Remaining") == "0"
                 throw java.io.IOException(t(R.string.replied_x, code) + if (limit) t(R.string.rate_limit) else "")
@@ -82,6 +89,7 @@ object Updater {
             c.readTimeout = 10_000
             c.setRequestProperty("User-Agent", "Orejon")
             val code = c.responseCode
+            if (code == 404) throw PrivateRepoException()
             val loc = c.getHeaderField("Location") ?: throw java.io.IOException(t(R.string.replied_no_redirect, code))
             val beta = loc.substringAfterLast("/").removePrefix("beta-").toIntOrNull() ?: throw java.io.IOException(t(R.string.odd_redirect))
             return Release(beta, "", apkUrl(beta))

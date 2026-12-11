@@ -39,6 +39,25 @@
     <string name="band_16">Mic quality: ≈ 16 kHz (good call)</string>
     <string name="band_full">Mic quality: full</string>
     <string name="band_unknown">Mic quality: talk to measure it…</string>
+    <string name="sound">Sound</string>
+    <string name="eq_title">Sound</string>
+    <string name="eq_voices">Voices</string>
+    <string name="eq_treble">Treble+</string>
+    <string name="eq_street">Street</string>
+    <string name="eq_flat">Flat</string>
+    <string name="noise_reducer">Noise reducer</string>
+    <string name="noise_reducer_help">Cleans the background, but only hears what is close. Off: hears far away too.</string>
+    <string name="noise_unavailable">This phone has no noise reducer of its own.</string>
+    <string name="gate">Clean silence</string>
+    <string name="gate_help">Lowers the hiss when nobody is talking.</string>
+    <string name="low_cut">Cut rumble</string>
+    <string name="low_cut_help">Removes very low sounds (wind, engines, hum).</string>
+    <string name="balance">Balance</string>
+    <string name="balance_center">Center</string>
+    <string name="balance_left">Left %1$d %%</string>
+    <string name="balance_right">Right %1$d %%</string>
+    <string name="left_short">L</string>
+    <string name="right_short">R</string>
     <string name="bt_delay">Bluetooth adds 150–250 ms of delay: lip-reading gets harder. Wired is better.</string>
 
     <!-- Avisos (siempre en pantalla y con vibración) -->
@@ -76,6 +95,7 @@
     <string name="download_cut">the download was interrupted</string>
     <string name="file_save_failed">couldn\'t save the file</string>
     <string name="no_installer">no installer</string>
+    <string name="repo_private">GitHub doesn\'t show the betas: the Orejon repository is private. Download the new one manually from the link (signed in to GitHub).</string>
     <string name="searching">Searching…</string>
     <string name="github_failed">Couldn\'t reach GitHub (%1$s). Check the connection.</string>
     <string name="dev_latest">Development version. The latest published is beta %1$s.</string>

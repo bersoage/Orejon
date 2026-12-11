@@ -29,9 +29,11 @@ import kotlin.math.sqrt
 class Engine(
     private val ctx: Context,
     private val volume: () -> Float,
+    private val sound: () -> Sound,
     private val onLevel: (Float) -> Unit,
     private val onLatency: (Int) -> Unit,
     private val onBand: (Int) -> Unit,
+    private val onNoiseAvailable: (Boolean) -> Unit,
     private val onFail: (Throwable) -> Unit,
 ) {
     @Volatile private var running = false
@@ -76,10 +78,18 @@ class Engine(
         val inFmt = AudioFormat.Builder().setSampleRate(rate)
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
         val minIn = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val noise = sound().noise
+        // Bluetooth: VOICE_RECOGNITION, sin los filtros de llamada que dejaban la voz robótica (beta 4).
+        // Teléfono/USB con el reductor apagado (beta 5): micrófono crudo, que escucha lo lejano; el modo voz
+        // (VOICE_RECOGNITION) trata lo que está lejos como ruido y solo deja pasar lo que está pegado.
+        val raw = am.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+        val source = when {
+            bt || noise -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+            raw -> MediaRecorder.AudioSource.UNPROCESSED
+            else -> MediaRecorder.AudioSource.MIC
+        }
         val rec = AudioRecord.Builder()
-            // VOICE_RECOGNITION: sin los filtros de llamada (cancelación de eco y de ruido), que suman atraso y,
-            // con el Bluetooth, dejaban la voz robótica (beta 4). El modo llamada ya manda la captura al Bluetooth.
-            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            .setAudioSource(source)
             .setAudioFormat(inFmt)
             .setBufferSizeInBytes(maxOf(minIn, frames * 2 * 4))
             .build()
@@ -113,12 +123,20 @@ class Engine(
         inDev?.let { rec.setPreferredDevice(it) }
         // Cola de salida mínima: dos bloques. Si se corta, el hilo la agranda de a un bloque.
         track.bufferSizeInFrames = (frames * 2).coerceAtMost(track.bufferCapacityInFrames)
-        Log.i(TAG, "micrófono: ${mic.kind} ${mic.name}")
+        Log.i(TAG, "micrófono: ${mic.kind} ${mic.name}, fuente $source")
 
-        loop(rec, track, rate, frames)
+        // Reductor de ruido del propio teléfono (beta 5): se prende y apaga en vivo desde el bucle.
+        val ns = if (noise && android.media.audiofx.NoiseSuppressor.isAvailable())
+            runCatching { android.media.audiofx.NoiseSuppressor.create(rec.audioSessionId) }.getOrNull() else null
+        if (noise) onNoiseAvailable(ns != null)
+        try {
+            loop(rec, track, rate, frames, ns)
+        } finally {
+            ns?.release()
+        }
     }
 
-    private fun loop(rec: AudioRecord, track: AudioTrack, rate: Int, frames: Int) {
+    private fun loop(rec: AudioRecord, track: AudioTrack, rate: Int, frames: Int, ns: android.media.audiofx.NoiseSuppressor?) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         val inBuf = ShortArray(frames)
         val outBuf = ShortArray(frames * 2)
@@ -136,6 +154,11 @@ class Engine(
         val scrap = ShortArray(frames)
         val blockMs = frames * 1000.0 / rate
         val band = BandMeter(rate)
+        val lowCut = HighPass(100f, 0.707f, rate)
+        val gate = Gate(rate)
+        var eqPreset: EqPreset? = null
+        var eq = emptyArray<Biquad>()
+        var nsOn: Boolean? = null
         // Si el micrófono acumula más que esto, se tira lo viejo
         val maxInMs = maxOf(30.0, blockMs * 3)
         try {
@@ -148,14 +171,21 @@ class Engine(
                 if (n == 0) continue
                 read += n
                 val target = volumeToGain(volume())
+                val snd = sound()
+                if (snd.eq != eqPreset) { eqPreset = snd.eq; eq = snd.eq.filters(rate) }
+                if (ns != null && nsOn == null) { nsOn = true; runCatching { ns.enabled = true } }
+                val (gl, gr) = balanceGains(snd.balance)
                 for (i in 0 until n) {
                     val x = inBuf[i] / 32768f
                     meterAcc += x * x
                     band.process(x)
-                    val y = limiter.process(x * gain.next(target))
-                    val s = (y * 32767f).toInt().toShort()
-                    outBuf[2 * i] = s
-                    outBuf[2 * i + 1] = s
+                    // Cadena: corte de graves → ecualizador → silencio limpio → volumen → limitador (siempre)
+                    var v = if (snd.lowCut) lowCut.process(x) else x
+                    for (f in eq) v = f.process(v)
+                    if (snd.gate) v = gate.process(v)
+                    val y = limiter.process(v * gain.next(target))
+                    outBuf[2 * i] = (y * gl * 32767f).toInt().toShort()
+                    outBuf[2 * i + 1] = (y * gr * 32767f).toInt().toShort()
                 }
                 // Si en la cola ya hay más de lo que queremos, este bloque se tira: siempre suena lo último.
                 val queued = written - (track.playbackHeadPosition.toLong() and 0xFFFFFFFFL)
