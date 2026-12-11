@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         val mics by Live.mics.collectAsStateWithLifecycle()
         val mic by Live.mic.collectAsStateWithLifecycle()
         val latency by Live.latency.collectAsStateWithLifecycle()
+        val band by Live.band.collectAsStateWithLifecycle()
         val volume by Live.volume.collectAsStateWithLifecycle()
         val alert by Live.alert.collectAsStateWithLifecycle()
         var cap by remember { mutableFloatStateOf(Prefs.cap) }
@@ -98,6 +99,7 @@ class MainActivity : ComponentActivity() {
                 running = running,
                 level = level,
                 latency = latency,
+                band = band,
                 output = output,
                 mics = mics,
                 mic = mic,

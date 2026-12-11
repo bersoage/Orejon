@@ -31,6 +31,7 @@ class Engine(
     private val volume: () -> Float,
     private val onLevel: (Float) -> Unit,
     private val onLatency: (Int) -> Unit,
+    private val onBand: (Int) -> Unit,
     private val onFail: (Throwable) -> Unit,
 ) {
     @Volatile private var running = false
@@ -76,9 +77,9 @@ class Engine(
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()
         val minIn = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = AudioRecord.Builder()
-            // VOICE_RECOGNITION: sin los filtros de llamada de MIC (cancelación de eco, etc.), que suman atraso.
-            // El Bluetooth solo se puede abrir como llamada: VOICE_COMMUNICATION.
-            .setAudioSource(if (bt) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            // VOICE_RECOGNITION: sin los filtros de llamada (cancelación de eco y de ruido), que suman atraso y,
+            // con el Bluetooth, dejaban la voz robótica (beta 4). El modo llamada ya manda la captura al Bluetooth.
+            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
             .setAudioFormat(inFmt)
             .setBufferSizeInBytes(maxOf(minIn, frames * 2 * 4))
             .build()
@@ -107,8 +108,9 @@ class Engine(
         }
         // Con todo por el mismo Bluetooth, el modo llamada ya manda el sonido ahí: no forzar el auricular de música.
         if (output != null && !callOut) track.setPreferredDevice(output)
-        // Bluetooth: lo rutea el modo llamada (en Android 12+ el dispositivo de la lista es la salida, no sirve acá).
-        if (!bt) (mic.dev ?: Routes.phoneMic(ctx))?.let { rec.setPreferredDevice(it) }
+        // Bluetooth: el micrófono de llamada del auricular (el de la lista de Android 12+ es la salida, no sirve acá).
+        val inDev = if (bt) Routes.btMicInput(ctx) else (mic.dev ?: Routes.phoneMic(ctx))
+        inDev?.let { rec.setPreferredDevice(it) }
         // Cola de salida mínima: dos bloques. Si se corta, el hilo la agranda de a un bloque.
         track.bufferSizeInFrames = (frames * 2).coerceAtMost(track.bufferCapacityInFrames)
         Log.i(TAG, "micrófono: ${mic.kind} ${mic.name}")
@@ -133,6 +135,7 @@ class Engine(
         val inTs = AudioTimestamp()
         val scrap = ShortArray(frames)
         val blockMs = frames * 1000.0 / rate
+        val band = BandMeter(rate)
         // Si el micrófono acumula más que esto, se tira lo viejo
         val maxInMs = maxOf(30.0, blockMs * 3)
         try {
@@ -148,6 +151,7 @@ class Engine(
                 for (i in 0 until n) {
                     val x = inBuf[i] / 32768f
                     meterAcc += x * x
+                    band.process(x)
                     val y = limiter.process(x * gain.next(target))
                     val s = (y * 32767f).toInt().toShort()
                     outBuf[2 * i] = s
@@ -160,9 +164,11 @@ class Engine(
                     if (w < 0) throw IllegalStateException("la salida devolvió $w")
                     written += w / 2
                 }
+                band.endBlock(n)
                 meterN += n
                 if (meterN >= rate / 20) { // 20 veces por segundo alcanza para el anillo y el atraso
                     onLevel(meterLevel(sqrt(meterAcc / meterN).toFloat()))
+                    onBand(band.result())
                     meterAcc = 0.0; meterN = 0
 
                     // Si se cortó el sonido, la cola era muy corta para este teléfono: un bloque más.
@@ -208,6 +214,7 @@ class Engine(
             runCatching { track.pause(); track.flush(); track.stop() }; track.release()
             onLevel(0f)
             onLatency(-1)
+            onBand(0)
         }
     }
 

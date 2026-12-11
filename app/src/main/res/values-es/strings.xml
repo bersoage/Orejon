@@ -32,6 +32,10 @@
     <string name="alert_mic_lost">Se desconectó el micrófono. Orejón quedó en pausa.</string>
     <string name="alert_mic_fallback">El micrófono elegido no está conectado: escucho con el del teléfono.</string>
     <string name="alert_bt_failed">No se pudo abrir el micrófono Bluetooth. Apaga y prende el auricular, o elige Teléfono.</string>
+    <string name="band_8">Calidad del micrófono: ≈ 8 kHz (llamada angosta)</string>
+    <string name="band_16">Calidad del micrófono: ≈ 16 kHz (llamada buena)</string>
+    <string name="band_full">Calidad del micrófono: completa</string>
+    <string name="band_unknown">Calidad del micrófono: habla para medirla…</string>
     <string name="bt_delay">Por Bluetooth llega con 150 a 250 ms de atraso: cuesta más leer los labios. Con cable es mejor.</string>
 
     <string name="alert_no_headphones">Conecta auriculares (cable, USB-C o Bluetooth). Sin ellos, el parlante acoplaría.</string>

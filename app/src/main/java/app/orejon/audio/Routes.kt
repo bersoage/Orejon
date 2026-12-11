@@ -60,6 +60,12 @@ object Routes {
         return out
     }
 
+    /** La entrada de llamada del auricular Bluetooth (LE Audio si hay). */
+    fun btMicInput(ctx: Context): AudioDeviceInfo? =
+        ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .filter { micKind(it) == MicKind.BLUETOOTH }
+            .minByOrNull { if (Build.VERSION.SDK_INT >= 31 && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) 0 else 1 }
+
     /** El micrófono del teléfono, para que no se lo lleve un auricular o una placa USB que también tenga micrófono. */
     fun phoneMic(ctx: Context): AudioDeviceInfo? =
         ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS)

@@ -17,6 +17,8 @@ object Live {
     val level = MutableStateFlow(0f)
     /** Atraso aproximado en ms (micrófono + salida), o -1 si no se sabe. */
     val latency = MutableStateFlow(-1)
+    /** Calidad que trae el micrófono, medida del sonido: 8, 16 o 48 (kHz), 0 si no se sabe aún. */
+    val band = MutableStateFlow(0)
     val output = MutableStateFlow(Output.NONE)
     /** Micrófonos conectados (el del teléfono siempre primero) y el elegido. */
     val mics = MutableStateFlow<List<app.orejon.audio.Mic>>(emptyList())

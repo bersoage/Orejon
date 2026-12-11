@@ -60,3 +60,68 @@ fun volumeToGain(v: Float): Float = if (v <= 0.001f) 0f else dbToLin(-30f + 54f 
 
 /** Nivel de entrada (RMS lineal) a 0..1 para el medidor: de -60 dBFS a 0 dBFS. */
 fun meterLevel(rms: Float): Float = ((linToDb(rms) + 60f) / 60f).coerceIn(0f, 1f)
+
+/** Filtro biquad (RBJ), pasa altos. */
+class HighPass(freq: Float, q: Float, sampleRate: Int) {
+    private val b0: Float; private val b1: Float; private val b2: Float; private val a1: Float; private val a2: Float
+    private var z1 = 0f; private var z2 = 0f
+
+    init {
+        val w = 2.0 * Math.PI * freq / sampleRate
+        val cs = kotlin.math.cos(w); val alpha = kotlin.math.sin(w) / (2 * q)
+        val a0 = 1 + alpha
+        b0 = ((1 + cs) / 2 / a0).toFloat(); b1 = (-(1 + cs) / a0).toFloat(); b2 = b0
+        a1 = (-2 * cs / a0).toFloat(); a2 = ((1 - alpha) / a0).toFloat()
+    }
+
+    fun process(x: Float): Float {
+        val y = b0 * x + z1
+        z1 = b1 * x - a1 * y + z2
+        z2 = b2 * x - a2 * y
+        return y
+    }
+}
+
+/** Pasa altos Butterworth de orden 8 (cuatro biquads): corta en seco, para medir qué hay arriba de [freq]. */
+class SteepHighPass(freq: Float, sampleRate: Int) {
+    private val stages = floatArrayOf(0.5098f, 0.6013f, 0.9000f, 2.5629f).map { HighPass(freq, it, sampleRate) }
+    fun process(x: Float): Float { var y = x; for (s in stages) y = s.process(y); return y }
+}
+
+/**
+ * Qué calidad trae de verdad el micrófono (beta 4): Android no lo dice, así que se mide del sonido.
+ * Mientras alguien habla, mira cuánta energía hay arriba de 6 kHz y de 11 kHz.
+ * Resultado: 8 (llamada angosta, hasta ~4 kHz), 16 (llamada buena, hasta ~8 kHz), 48 (completa) o 0 (no se sabe aún).
+ */
+class BandMeter(private val sampleRate: Int) {
+    private val hp6 = SteepHighPass(6000f, sampleRate)
+    private val hp11 = if (sampleRate > 24000) SteepHighPass(11000f, sampleRate) else null
+    private var bTot = 0.0; private var b6 = 0.0; private var b11 = 0.0
+    private var tot = 0.0; private var e6 = 0.0; private var e11 = 0.0
+    private var heard = 0 // muestras con voz acumuladas
+
+    fun process(x: Float) {
+        bTot += x * x
+        val a = hp6.process(x); b6 += a * a
+        hp11?.let { val b = it.process(x); b11 += b * b }
+    }
+
+    /** Fin de un bloque de [n] muestras: cuenta solo si había sonido (no silencio). */
+    fun endBlock(n: Int) {
+        if (n > 0 && bTot / n > 1e-5) { // más de -50 dBFS
+            tot += bTot; e6 += b6; e11 += b11; heard += n
+            if (heard > sampleRate * 4) { tot *= 0.5; e6 *= 0.5; e11 *= 0.5; heard /= 2 } // olvida lo viejo de a poco
+        }
+        bTot = 0.0; b6 = 0.0; b11 = 0.0
+    }
+
+    fun result(): Int {
+        if (heard < sampleRate / 2 || tot <= 0) return 0 // medio segundo de voz para opinar
+        return when {
+            e6 / tot < 3e-5 -> 8
+            // Lo de arriba de 6 kHz, ¿llega a pasar los 11 kHz? En llamada buena (hasta ~8 kHz) casi nada.
+            hp11 == null || e11 / e6 < 0.01 -> 16
+            else -> 48
+        }
+    }
+}

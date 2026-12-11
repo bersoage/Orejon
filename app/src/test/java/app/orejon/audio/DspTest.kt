@@ -49,3 +49,31 @@ class DspTest {
         assertTrue(volumeToGain(1f) > volumeToGain(0.5f))
     }
 }
+
+class BandMeterTest {
+    private val rate = 48000
+
+    private fun measure(freqs: List<Double>): Int {
+        val m = BandMeter(rate)
+        val block = 240
+        var t = 0
+        repeat(rate * 2 / block) {
+            for (i in 0 until block) {
+                var x = 0.0
+                for (f in freqs) x += 0.05 * kotlin.math.sin(2 * Math.PI * f * t / rate)
+                m.process(x.toFloat()); t++
+            }
+            m.endBlock(block)
+        }
+        return m.result()
+    }
+
+    @Test fun llamadaAngosta() = org.junit.Assert.assertEquals(8, measure(listOf(300.0, 800.0, 1500.0, 2500.0, 3300.0)))
+    @Test fun llamadaBuena() = org.junit.Assert.assertEquals(16, measure(listOf(300.0, 1500.0, 3300.0, 6500.0, 7500.0)))
+    @Test fun completa() = org.junit.Assert.assertEquals(48, measure(listOf(300.0, 1500.0, 7500.0, 12000.0)))
+    @Test fun silencioNoOpina() {
+        val m = BandMeter(rate)
+        repeat(400) { repeat(240) { m.process(0f) }; m.endBlock(240) }
+        org.junit.Assert.assertEquals(0, m.result())
+    }
+}

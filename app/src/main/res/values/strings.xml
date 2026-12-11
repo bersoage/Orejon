@@ -35,6 +35,10 @@
     <string name="alert_mic_lost">The microphone disconnected. Orejón paused.</string>
     <string name="alert_mic_fallback">The chosen microphone isn\'t connected: listening with the phone\'s.</string>
     <string name="alert_bt_failed">Couldn\'t open the Bluetooth mic. Turn the headset off and on, or choose Phone.</string>
+    <string name="band_8">Mic quality: ≈ 8 kHz (narrow call)</string>
+    <string name="band_16">Mic quality: ≈ 16 kHz (good call)</string>
+    <string name="band_full">Mic quality: full</string>
+    <string name="band_unknown">Mic quality: talk to measure it…</string>
     <string name="bt_delay">Bluetooth adds 150–250 ms of delay: lip-reading gets harder. Wired is better.</string>
 
     <!-- Avisos (siempre en pantalla y con vibración) -->

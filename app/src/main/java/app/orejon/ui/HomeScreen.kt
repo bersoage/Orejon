@@ -81,6 +81,7 @@ fun HomeScreen(
     running: Boolean,
     level: Float,
     latency: Int,
+    band: Int,
     output: Output,
     mics: List<Mic>,
     mic: MicKind,
@@ -145,6 +146,7 @@ fun HomeScreen(
             color = if (running) O.Escuchando else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (running) Latency(latency, output)
+        if (running && mic != MicKind.PHONE) Band(band)
 
         Spacer(Modifier.height(28.dp))
         VolumeSlider(volume, cap, onVolume)
@@ -326,6 +328,18 @@ private fun Latency(ms: Int, output: Output) {
             modifier = Modifier.padding(top = 2.dp),
         )
     }
+}
+
+/** Calidad que trae el micrófono (beta 4), medida del sonido mientras alguien habla. */
+@Composable
+private fun Band(khz: Int) {
+    val (text, color) = when (khz) {
+        8 -> stringResource(R.string.band_8) to O.Error
+        16 -> stringResource(R.string.band_16) to O.Atencion
+        48 -> stringResource(R.string.band_full) to O.Escuchando
+        else -> stringResource(R.string.band_unknown) to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(text, color = color, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
 }
 
 /** Volumen con tope: el deslizador no pasa de la raya roja (el tope se cambia en Ajustes). */
